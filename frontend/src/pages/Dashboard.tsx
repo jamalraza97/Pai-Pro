@@ -1,17 +1,16 @@
-import { useEffect, useState } from "react";
 import {
   Row, Col, Card, Button, Typography, Space, Popconfirm, Empty,
-  message, Modal, Form, Input, Spin, Tag, Statistic,
+  message, Modal, Form, Input, Tag,
 } from "antd";
 import {
   PlusOutlined, FolderOpenOutlined, DeleteOutlined, EditOutlined,
   ScissorOutlined, ExperimentOutlined,
 } from "@ant-design/icons";
+import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import dayjs from "dayjs";
 import type { Project } from "../types";
-import { getProjects, createProject, updateProject, deleteProject } from "../api";
 import { useStore } from "../store";
 
 const { Title, Text, Paragraph } = Typography;
@@ -19,27 +18,13 @@ const { Title, Text, Paragraph } = Typography;
 export default function Dashboard() {
   const { t, i18n } = useTranslation();
   const navigate = useNavigate();
-  const { setCurrentProject } = useStore();
+  const {
+    projects, createProject, updateProject, deleteProject, setCurrentProject,
+  } = useStore();
 
-  const [projects, setProjects] = useState<Project[]>([]);
-  const [loading, setLoading] = useState(true);
   const [modalOpen, setModalOpen] = useState(false);
-  const [editing, setEditing] = useState<Project | null>(null);
+  const [editing,   setEditing]   = useState<Project | null>(null);
   const [form] = Form.useForm();
-
-  const load = async () => {
-    try {
-      setLoading(true);
-      const data = await getProjects();
-      setProjects(data);
-    } catch (err) {
-      message.error("Failed to load projects");
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => { load(); }, []);
 
   const openCreate = () => {
     setEditing(null);
@@ -54,21 +39,19 @@ export default function Dashboard() {
     setModalOpen(true);
   };
 
-  const handleSave = async (values: Partial<Project>) => {
+  const handleSave = (values: Pick<Project, "name" | "description_en" | "description_zh">) => {
     if (editing) {
-      await updateProject(editing.id, values);
+      updateProject(editing.id, values);
     } else {
-      await createProject(values);
+      createProject(values);
     }
     setModalOpen(false);
-    load();
     message.success(t("common.success"));
   };
 
-  const handleDelete = async (id: number, e?: React.MouseEvent) => {
+  const handleDelete = (id: number, e?: React.MouseEvent) => {
     e?.stopPropagation();
-    await deleteProject(id);
-    load();
+    deleteProject(id);
     message.success(t("common.success"));
   };
 
@@ -94,16 +77,18 @@ export default function Dashboard() {
       <Row gutter={16} style={{ marginBottom: 32 }}>
         {[
           { title: i18n.language === "zh" ? "总项目数" : "Total Projects", value: projects.length, icon: <FolderOpenOutlined /> },
-          { title: i18n.language === "zh" ? "算法精度" : "Algorithm", value: "NFP + SA", icon: <ExperimentOutlined /> },
-          { title: i18n.language === "zh" ? "支持格式" : "File Formats", value: "DXF · SVG · Manual", icon: <ScissorOutlined /> },
+          { title: i18n.language === "zh" ? "算法精度" : "Algorithm", value: "BL + SA", icon: <ExperimentOutlined /> },
+          { title: i18n.language === "zh" ? "数据存储" : "Storage", value: i18n.language === "zh" ? "本地浏览器" : "Local Browser", icon: <ScissorOutlined /> },
         ].map((stat, i) => (
           <Col span={8} key={i}>
             <Card style={{ background: "#141414", border: "1px solid #303030" }}>
-              <Statistic
-                title={<Text style={{ color: "#888" }}>{stat.title}</Text>}
-                value={stat.value}
-                prefix={<span style={{ color: "#1677ff" }}>{stat.icon}</span>}
-              />
+              <Space>
+                <span style={{ color: "#1677ff", fontSize: 20 }}>{stat.icon}</span>
+                <div>
+                  <Text style={{ color: "#888", fontSize: 12, display: "block" }}>{stat.title}</Text>
+                  <Text strong style={{ fontSize: 18 }}>{stat.value}</Text>
+                </div>
+              </Space>
             </Card>
           </Col>
         ))}
@@ -117,9 +102,7 @@ export default function Dashboard() {
         </Button>
       </div>
 
-      {loading ? (
-        <div style={{ textAlign: "center", padding: 80 }}><Spin size="large" /></div>
-      ) : projects.length === 0 ? (
+      {projects.length === 0 ? (
         <Empty
           description={
             <Space direction="vertical">
@@ -156,10 +139,7 @@ export default function Dashboard() {
                     onCancel={(e) => e?.stopPropagation()}
                   >
                     <Button
-                      type="text"
-                      danger
-                      icon={<DeleteOutlined />}
-                      size="small"
+                      type="text" danger icon={<DeleteOutlined />} size="small"
                       onClick={(e) => e.stopPropagation()}
                     >
                       {t("common.delete")}
@@ -172,15 +152,16 @@ export default function Dashboard() {
                   title={<Text strong>{p.name}</Text>}
                   description={
                     <Space direction="vertical" size={4} style={{ width: "100%" }}>
-                      <Paragraph
-                        style={{ color: "#888", fontSize: 12, margin: 0 }}
-                        ellipsis={{ rows: 2 }}
-                      >
-                        {i18n.language === "zh" ? p.description_zh || p.description_en : p.description_en || p.description_zh || "—"}
+                      <Paragraph style={{ color: "#888", fontSize: 12, margin: 0 }} ellipsis={{ rows: 2 }}>
+                        {i18n.language === "zh"
+                          ? p.description_zh || p.description_en
+                          : p.description_en || p.description_zh || "—"}
                       </Paragraph>
-                      <Text style={{ color: "#555", fontSize: 11 }}>
-                        {dayjs(p.updated_at).format("YYYY-MM-DD HH:mm")}
-                      </Text>
+                      <Space>
+                        <Tag color="blue" style={{ fontSize: 10 }}>
+                          {dayjs(p.updated_at).format("YYYY-MM-DD")}
+                        </Tag>
+                      </Space>
                     </Space>
                   }
                 />

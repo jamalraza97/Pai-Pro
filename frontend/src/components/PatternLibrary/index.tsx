@@ -1,15 +1,12 @@
-import { useState, useRef } from "react";
+import { useState } from "react";
 import {
   Card, Button, Space, Table, Tag, Popconfirm, Modal, Form,
-  Input, InputNumber, Select, Switch, ColorPicker, Upload, Divider,
-  message, Row, Col, Typography,
+  Input, InputNumber, Select, Switch, Divider, message, Row, Col, Typography,
 } from "antd";
-import {
-  PlusOutlined, EditOutlined, DeleteOutlined, UploadOutlined,
-} from "@ant-design/icons";
+import { PlusOutlined, EditOutlined, DeleteOutlined } from "@ant-design/icons";
 import { useTranslation } from "react-i18next";
 import type { Pattern } from "../../types";
-import { createPattern, updatePattern, deletePattern, importDxf } from "../../api";
+import { useStore } from "../../store";
 import PatternPreview from "./PatternPreview";
 
 const { Text } = Typography;
@@ -17,58 +14,58 @@ const { Text } = Typography;
 const ROTATION_OPTIONS = ["none", "half", "quarter", "any"] as const;
 const PALETTE = ["#4A90D9", "#E74C3C", "#2ECC71", "#F39C12", "#9B59B6", "#1ABC9C", "#E67E22", "#34495E"];
 
+function shoelaceArea(pts: [number, number][]): number {
+  if (pts.length < 3) return 0;
+  let a = 0;
+  for (let i = 0; i < pts.length; i++) {
+    const j = (i + 1) % pts.length;
+    a += pts[i][0] * pts[j][1] - pts[j][0] * pts[i][1];
+  }
+  return Math.abs(a) / 2;
+}
+
 interface Props {
   projectId: number;
-  patterns: Pattern[];
+  patterns:  Pattern[];
   onRefresh: () => void;
 }
 
 export default function PatternLibrary({ projectId, patterns, onRefresh }: Props) {
   const { t, i18n } = useTranslation();
+  const { addPattern, updatePattern, deletePattern } = useStore();
+
   const [modalOpen, setModalOpen] = useState(false);
-  const [editing, setEditing] = useState<Pattern | null>(null);
+  const [editing,   setEditing]   = useState<Pattern | null>(null);
   const [form] = Form.useForm();
   const [points, setPoints] = useState<[number, number][]>([]);
-  const [loading, setLoading] = useState(false);
+
+  // Watch color for preview
+  const [watchColor, setWatchColor] = useState(PALETTE[0]);
 
   const openAdd = () => {
     setEditing(null);
     setPoints([]);
+    setWatchColor(PALETTE[0]);
     form.resetFields();
-    form.setFieldsValue({ color: PALETTE[0], rotation_allowed: "half", qty_per_unit: 1, mirror_allowed: false });
+    form.setFieldsValue({ color: PALETTE[0], rotation_allowed: "half", qty_per_unit: 1, mirror_allowed: false, grain_angle_deg: 0 });
     setModalOpen(true);
   };
 
   const openEdit = (pat: Pattern) => {
     setEditing(pat);
     setPoints(pat.polygon_json as [number, number][]);
+    setWatchColor(pat.color);
     form.setFieldsValue({ ...pat });
     setModalOpen(true);
   };
 
-  const handleDelete = async (id: number) => {
-    await deletePattern(id);
+  const handleDelete = (id: number) => {
+    deletePattern(id);
     onRefresh();
     message.success(t("common.success"));
   };
 
-  const handleDxfUpload = async (file: File) => {
-    try {
-      setLoading(true);
-      const result = await importDxf(file);
-      setPoints(result.polygon_json);
-      message.success(`Imported ${result.polygon_json.length} vertices, area: ${result.area_cm2.toFixed(1)} cm²`);
-    } catch (err: unknown) {
-      message.error(err instanceof Error ? err.message : "DXF import failed");
-    } finally {
-      setLoading(false);
-    }
-    return false; // prevent antd auto-upload
-  };
-
-  const addPoint = () => {
-    setPoints((prev) => [...prev, [0, 0]]);
-  };
+  const addPoint = () => setPoints((prev) => [...prev, [0, 0]]);
 
   const updatePoint = (idx: number, axis: 0 | 1, val: number) => {
     setPoints((prev) => {
@@ -79,20 +76,19 @@ export default function PatternLibrary({ projectId, patterns, onRefresh }: Props
     });
   };
 
-  const removePoint = (idx: number) => {
-    setPoints((prev) => prev.filter((_, i) => i !== idx));
-  };
+  const removePoint = (idx: number) => setPoints((prev) => prev.filter((_, i) => i !== idx));
 
-  const handleSave = async (values: Partial<Pattern>) => {
+  const handleSave = (values: Partial<Pattern>) => {
     if (points.length < 3) {
       message.error("Pattern needs at least 3 points");
       return;
     }
-    const data = { ...values, polygon_json: points, project_id: projectId };
+    const area_cm2 = shoelaceArea(points);
+    const data = { ...values, polygon_json: points, project_id: projectId, area_cm2 } as Omit<Pattern, "id" | "created_at">;
     if (editing) {
-      await updatePattern(editing.id, data);
+      updatePattern(editing.id, data);
     } else {
-      await createPattern(data);
+      addPattern(data);
     }
     setModalOpen(false);
     onRefresh();
@@ -104,15 +100,7 @@ export default function PatternLibrary({ projectId, patterns, onRefresh }: Props
       title: i18n.language === "zh" ? "纸样名称" : "Pattern Name",
       render: (_: unknown, rec: Pattern) => (
         <Space>
-          <span
-            style={{
-              display: "inline-block",
-              width: 12,
-              height: 12,
-              borderRadius: 2,
-              background: rec.color,
-            }}
-          />
+          <span style={{ display: "inline-block", width: 12, height: 12, borderRadius: 2, background: rec.color }} />
           <Text strong>{i18n.language === "zh" && rec.name_zh ? rec.name_zh : rec.name_en}</Text>
         </Space>
       ),
@@ -122,10 +110,7 @@ export default function PatternLibrary({ projectId, patterns, onRefresh }: Props
       dataIndex: "area_cm2",
       render: (v: number) => `${v.toFixed(1)} cm²`,
     },
-    {
-      title: t("pattern.qtyPerUnit"),
-      dataIndex: "qty_per_unit",
-    },
+    { title: t("pattern.qtyPerUnit"), dataIndex: "qty_per_unit" },
     {
       title: t("pattern.rotation"),
       dataIndex: "rotation_allowed",
@@ -227,14 +212,10 @@ export default function PatternLibrary({ projectId, patterns, onRefresh }: Props
                   {PALETTE.map((c) => (
                     <div
                       key={c}
-                      onClick={() => form.setFieldValue("color", c)}
+                      onClick={() => { form.setFieldValue("color", c); setWatchColor(c); }}
                       style={{
-                        width: 24,
-                        height: 24,
-                        borderRadius: 4,
-                        background: c,
-                        cursor: "pointer",
-                        border: form.getFieldValue("color") === c ? "2px solid #fff" : "2px solid transparent",
+                        width: 24, height: 24, borderRadius: 4, background: c, cursor: "pointer",
+                        border: watchColor === c ? "2px solid #fff" : "2px solid transparent",
                       }}
                     />
                   ))}
@@ -248,30 +229,12 @@ export default function PatternLibrary({ projectId, patterns, onRefresh }: Props
           </Divider>
 
           <Space style={{ marginBottom: 12 }}>
-            <Upload
-              accept=".dxf"
-              showUploadList={false}
-              beforeUpload={(f) => handleDxfUpload(f)}
-            >
-              <Button icon={<UploadOutlined />} loading={loading}>
-                {t("pattern.importDxf")}
-              </Button>
-            </Upload>
             <Button onClick={addPoint}>{t("pattern.addPoint")}</Button>
             <Button danger onClick={() => setPoints([])}>{t("pattern.clearPoints")}</Button>
             {points.length > 0 && (
-              <Tag color="blue">{points.length} pts, area: {
-                (() => {
-                  if (points.length < 3) return "—";
-                  let a = 0;
-                  for (let i = 0; i < points.length; i++) {
-                    const j = (i + 1) % points.length;
-                    a += points[i][0] * points[j][1];
-                    a -= points[j][0] * points[i][1];
-                  }
-                  return `${(Math.abs(a) / 2).toFixed(1)} cm²`;
-                })()
-              }</Tag>
+              <Tag color="blue">
+                {points.length} pts — area: {shoelaceArea(points).toFixed(1)} cm²
+              </Tag>
             )}
           </Space>
 
@@ -281,14 +244,12 @@ export default function PatternLibrary({ projectId, patterns, onRefresh }: Props
                 <Space key={idx} style={{ marginBottom: 4 }}>
                   <Text style={{ color: "#888", minWidth: 24 }}>{idx + 1}.</Text>
                   <InputNumber
-                    value={pt[0]} size="small" addonBefore="X"
-                    step={0.1}
+                    value={pt[0]} size="small" addonBefore="X" step={0.1}
                     onChange={(v) => updatePoint(idx, 0, v ?? 0)}
                     style={{ width: 120 }}
                   />
                   <InputNumber
-                    value={pt[1]} size="small" addonBefore="Y"
-                    step={0.1}
+                    value={pt[1]} size="small" addonBefore="Y" step={0.1}
                     onChange={(v) => updatePoint(idx, 1, v ?? 0)}
                     style={{ width: 120 }}
                   />
@@ -299,7 +260,7 @@ export default function PatternLibrary({ projectId, patterns, onRefresh }: Props
           )}
 
           {points.length >= 3 && (
-            <PatternPreview polygon={points} color={form.getFieldValue("color") || PALETTE[0]} size={160} />
+            <PatternPreview polygon={points} color={watchColor} size={160} />
           )}
 
           <Form.Item style={{ marginBottom: 0, textAlign: "right", marginTop: 16 }}>
@@ -313,3 +274,4 @@ export default function PatternLibrary({ projectId, patterns, onRefresh }: Props
     </Card>
   );
 }
+

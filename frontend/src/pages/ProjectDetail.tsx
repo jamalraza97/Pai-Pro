@@ -6,20 +6,14 @@ import {
   Switch, InputNumber, Divider, Alert,
 } from "antd";
 import {
-  ArrowLeftOutlined, PlayCircleOutlined, HistoryOutlined,
-  ThunderboltOutlined,
+  ArrowLeftOutlined, PlayCircleOutlined, ThunderboltOutlined,
 } from "@ant-design/icons";
 import { useTranslation } from "react-i18next";
-import dayjs from "dayjs";
-import type { Fabric, Pattern, Order, NestResult, MarkerRun } from "../types";
-import {
-  getProject, getFabrics, getPatterns, getOrders,
-  createFabric, updateFabric, deleteFabric,
-  createOrder, updateOrder, deleteOrder,
-  runNesting, getNestRuns,
-} from "../api";
+import type { Fabric, Order, NestResult } from "../types";
 import { useStore } from "../store";
+import type { OrderInput } from "../store";
 import { cmToDisplay, mToDisplayLength, widthLabel, lengthLabel } from "../utils/units";
+import { runNesting as computeNesting } from "../nesting/engine";
 import FabricForm from "../components/FabricForm";
 import PatternLibrary from "../components/PatternLibrary";
 import OrderForm from "../components/OrderForm";
@@ -34,17 +28,26 @@ export default function ProjectDetail() {
   const projectId = Number(id);
   const { t, i18n } = useTranslation();
   const navigate = useNavigate();
-  const { setCurrentProject, nestResult, setNestResult, unitSystem } = useStore();
+
+  const {
+    getProject, getFabrics, getPatterns, getOrders,
+    setCurrentProject, addFabric, updateFabric, deleteFabric,
+    addPattern, updatePattern, deletePattern,
+    addOrder, updateOrder, deleteOrder,
+    nestResult, setNestResult,
+    unitSystem,
+  } = useStore();
 
   const wLabel = widthLabel(unitSystem);
   const lLabel = lengthLabel(unitSystem);
 
-  const [fabrics,  setFabrics]  = useState<Fabric[]>([]);
-  const [patterns, setPatterns] = useState<Pattern[]>([]);
-  const [orders,   setOrders]   = useState<Order[]>([]);
-  const [runs,     setRuns]     = useState<MarkerRun[]>([]);
-  const [loading,  setLoading]  = useState(true);
-  const [nesting,  setNesting]  = useState(false);
+  // Derive data from store
+  const project  = getProject(projectId);
+  const fabrics  = getFabrics(projectId);
+  const patterns = getPatterns(projectId);
+  const orders   = getOrders(projectId);
+
+  const [nesting, setNesting] = useState(false);
 
   const [fabricModal, setFabricModal] = useState(false);
   const [editFabric,  setEditFabric]  = useState<Fabric | null>(null);
@@ -53,70 +56,91 @@ export default function ProjectDetail() {
 
   const [selectedOrderId, setSelectedOrderId] = useState<number | null>(null);
   const [useAnnealing,    setUseAnnealing]     = useState(true);
-  const [maxIter,         setMaxIter]          = useState(500);
+  const [maxIter,         setMaxIter]          = useState(300);
 
   const [activeTab, setActiveTab] = useState("fabrics");
 
-  const loadAll = async () => {
-    try {
-      setLoading(true);
-      const [proj, fab, pat, ord] = await Promise.all([
-        getProject(projectId),
-        getFabrics(projectId),
-        getPatterns(projectId),
-        getOrders(projectId),
-      ]);
-      setCurrentProject(proj);
-      setFabrics(fab);
-      setPatterns(pat);
-      setOrders(ord);
-    } catch {
-      message.error("Failed to load project");
-      navigate("/");
-    } finally {
-      setLoading(false);
-    }
-  };
+  useEffect(() => {
+    if (!project) { navigate("/"); return; }
+    setCurrentProject(project);
+  }, [projectId]);
 
-  useEffect(() => { loadAll(); }, [projectId]);
+  // Refresh helper — store is reactive, this just triggers re-render via re-read
+  const refresh = () => { /* store is reactive; no-op needed */ };
 
-  const handleRunNesting = async () => {
+  // Run nesting in a web worker (or synchronously if small)
+  const handleRunNesting = () => {
     if (!selectedOrderId) {
       message.warning(i18n.language === "zh" ? "请先选择订单" : "Select an order first");
       return;
     }
-    try {
-      setNesting(true);
-      const result = await runNesting(selectedOrderId, useAnnealing, maxIter);
-      setNestResult(result);
-      setActiveTab("marker");
-      const freshRuns = await getNestRuns(selectedOrderId);
-      setRuns(freshRuns);
-      message.success(
-        i18n.language === "zh"
-          ? `排料完成，利用率 ${result.efficiency_pct.toFixed(1)}%`
-          : `Nesting done — efficiency ${result.efficiency_pct.toFixed(1)}%`,
-      );
-    } catch (err: unknown) {
-      message.error(err instanceof Error ? err.message : "Nesting failed");
-    } finally {
-      setNesting(false);
-    }
+    const order = orders.find((o) => o.id === selectedOrderId);
+    if (!order) return;
+    const fabric = fabrics.find((f) => f.id === order.fabric_id);
+    if (!fabric) { message.error("Fabric not found"); return; }
+
+    setNesting(true);
+    // Run asynchronously to not block the UI
+    setTimeout(() => {
+      try {
+        const nestPatterns = order.order_patterns.map((op) => ({
+          id:               op.pattern_id,
+          polygon_json:     op.pattern.polygon_json as [number, number][],
+          qty_per_unit:     op.qty_override ?? op.pattern.qty_per_unit,
+          rotation_allowed: op.pattern.rotation_allowed,
+          name_en:          op.pattern.name_en,
+          name_zh:          op.pattern.name_zh,
+          color:            op.pattern.color,
+          area_cm2:         op.pattern.area_cm2,
+        }));
+
+        const output = computeNesting({
+          patterns:       nestPatterns,
+          fabric: {
+            usable_width_cm: fabric.usable_width_cm,
+            gap_mm:          fabric.gap_mm,
+            shrinkage_pct:   fabric.shrinkage_pct,
+            fabric_type:     fabric.fabric_type,
+          },
+          batch_size:     order.batch_size,
+          use_annealing:  useAnnealing,
+          max_iterations: maxIter,
+        });
+
+        const result: NestResult = {
+          run_id:              Date.now(),
+          order_id:            selectedOrderId,
+          placements:          output.placements,
+          total_length_cm:     output.total_length_cm,
+          efficiency_pct:      output.efficiency_pct,
+          total_material_m:    output.total_material_m,
+          usable_width_cm:     fabric.usable_width_cm,
+          filling_suggestions: output.filling_suggestions,
+        };
+
+        setNestResult(result);
+        setActiveTab("marker");
+        message.success(
+          i18n.language === "zh"
+            ? `排料完成，利用率 ${result.efficiency_pct.toFixed(1)}%`
+            : `Nesting done — efficiency ${result.efficiency_pct.toFixed(1)}%`,
+        );
+      } catch (err) {
+        message.error(err instanceof Error ? err.message : "Nesting failed");
+      } finally {
+        setNesting(false);
+      }
+    }, 20);
   };
 
-  const loadRuns = async (orderId: number) => {
-    const r = await getNestRuns(orderId);
-    setRuns(r);
-  };
+  const getOrderById  = (oid: number) => orders.find((o) => o.id === oid);
+  const getFabricById = (fid?: number) => fabrics.find((f) => f.id === fid);
 
-  const getOrderById  = (id: number) => orders.find((o) => o.id === id);
-  const getFabricById = (id?: number) => fabrics.find((f) => f.id === id);
+  const activeFabric = nestResult
+    ? getFabricById(getOrderById(nestResult.order_id)?.fabric_id)
+    : undefined;
 
-  // Fabric for the active nest result
-  const activeOrder  = nestResult ? getOrderById(nestResult.order_id) : null;
-  const activeFabric = activeOrder ? getFabricById(activeOrder.fabric_id) : undefined;
-
-  if (loading) {
+  if (!project) {
     return <div style={{ textAlign: "center", padding: 100 }}><Spin size="large" /></div>;
   }
 
@@ -126,26 +150,21 @@ export default function ProjectDetail() {
         <Button icon={<ArrowLeftOutlined />} onClick={() => navigate("/")} type="text">
           {t("common.back")}
         </Button>
-        <Title level={3} style={{ margin: 0 }}>
-          {useStore.getState().currentProject?.name ?? `Project ${projectId}`}
-        </Title>
+        <Title level={3} style={{ margin: 0 }}>{project.name}</Title>
       </Space>
 
       <Tabs
         activeKey={activeTab}
         onChange={setActiveTab}
         items={[
-          // ── FABRICS ──────────────────────────────────────────────────────
+          // ── FABRICS ────────────────────────────────────────────────────────
           {
             key:   "fabrics",
             label: t("project.fabric"),
             children: (
               <div>
                 <div style={{ marginBottom: 12, textAlign: "right" }}>
-                  <Button
-                    type="primary"
-                    onClick={() => { setEditFabric(null); setFabricModal(true); }}
-                  >
+                  <Button type="primary" onClick={() => { setEditFabric(null); setFabricModal(true); }}>
                     + {t("fabric.add")}
                   </Button>
                 </div>
@@ -156,19 +175,10 @@ export default function ProjectDetail() {
                       <Card
                         style={{ background: "#141414", border: "1px solid #303030" }}
                         actions={[
-                          <Button
-                            key="e"
-                            type="text"
-                            size="small"
-                            onClick={() => { setEditFabric(f); setFabricModal(true); }}
-                          >
+                          <Button key="e" type="text" size="small" onClick={() => { setEditFabric(f); setFabricModal(true); }}>
                             {t("common.edit")}
                           </Button>,
-                          <Popconfirm
-                            key="d"
-                            title={t("common.confirm")}
-                            onConfirm={() => deleteFabric(f.id).then(loadAll)}
-                          >
+                          <Popconfirm key="d" title={t("common.confirm")} onConfirm={() => { deleteFabric(f.id); refresh(); }}>
                             <Button type="text" danger size="small">{t("common.delete")}</Button>
                           </Popconfirm>,
                         ]}
@@ -177,21 +187,15 @@ export default function ProjectDetail() {
                           title={f.name}
                           description={
                             <Space direction="vertical" size={4}>
-                              <Space>
-                                <Text style={{ color: "#888", fontSize: 12 }}>
-                                  {cmToDisplay(f.usable_width_cm, unitSystem).toFixed(1)} {wLabel}{" "}
-                                  {i18n.language === "zh" ? "有效幅" : "usable"} /{" "}
-                                  {cmToDisplay(f.total_width_cm, unitSystem).toFixed(1)} {wLabel}{" "}
-                                  {i18n.language === "zh" ? "总幅" : "total"}
-                                </Text>
-                              </Space>
+                              <Text style={{ color: "#888", fontSize: 12 }}>
+                                {cmToDisplay(f.usable_width_cm, unitSystem).toFixed(1)} {wLabel}{" "}
+                                {i18n.language === "zh" ? "有效幅" : "usable"} /{" "}
+                                {cmToDisplay(f.total_width_cm, unitSystem).toFixed(1)} {wLabel}{" "}
+                                {i18n.language === "zh" ? "总幅" : "total"}
+                              </Text>
                               <Space>
                                 <Tag>{t(`fabric.type.${f.fabric_type}`)}</Tag>
-                                {f.shrinkage_pct > 0 && (
-                                  <Tag color="orange">
-                                    {i18n.language === "zh" ? "缩水" : "Shrinkage"} {f.shrinkage_pct}%
-                                  </Tag>
-                                )}
+                                {f.shrinkage_pct > 0 && <Tag color="orange">Shrinkage {f.shrinkage_pct}%</Tag>}
                                 <Tag>Gap {f.gap_mm}mm</Tag>
                               </Space>
                             </Space>
@@ -207,10 +211,10 @@ export default function ProjectDetail() {
                   projectId={projectId}
                   initial={editFabric}
                   onSave={async (vals) => {
-                    if (editFabric) await updateFabric(editFabric.id, vals);
-                    else await createFabric(vals as Parameters<typeof createFabric>[0]);
+                    const data = vals as Omit<Fabric, "id" | "created_at">;
+                    if (editFabric) updateFabric(editFabric.id, data);
+                    else addFabric(data);
                     setFabricModal(false);
-                    loadAll();
                   }}
                   onCancel={() => setFabricModal(false)}
                 />
@@ -218,20 +222,16 @@ export default function ProjectDetail() {
             ),
           },
 
-          // ── PATTERNS ─────────────────────────────────────────────────────
+          // ── PATTERNS ──────────────────────────────────────────────────────
           {
             key:   "patterns",
             label: t("project.patterns"),
             children: (
-              <PatternLibrary
-                projectId={projectId}
-                patterns={patterns}
-                onRefresh={loadAll}
-              />
+              <PatternLibrary projectId={projectId} patterns={patterns} onRefresh={refresh} />
             ),
           },
 
-          // ── ORDERS ───────────────────────────────────────────────────────
+          // ── ORDERS ────────────────────────────────────────────────────────
           {
             key:   "orders",
             label: t("project.orders"),
@@ -250,11 +250,9 @@ export default function ProjectDetail() {
                 {(fabrics.length === 0 || patterns.length === 0) && (
                   <Alert
                     type="warning"
-                    message={
-                      i18n.language === "zh"
-                        ? "请先添加面料和纸样，再创建订单"
-                        : "Add at least one fabric and one pattern before creating an order"
-                    }
+                    message={i18n.language === "zh"
+                      ? "请先添加面料和纸样，再创建订单"
+                      : "Add at least one fabric and one pattern before creating an order"}
                     style={{ marginBottom: 12 }}
                   />
                 )}
@@ -264,47 +262,26 @@ export default function ProjectDetail() {
                   rowKey="id"
                   size="small"
                   columns={[
-                    {
-                      title:     t("order.name"),
-                      dataIndex: "name",
-                      render:    (v: string) => <Text strong>{v}</Text>,
-                    },
+                    { title: t("order.name"), dataIndex: "name", render: (v: string) => <Text strong>{v}</Text> },
                     { title: t("order.batchSize"), dataIndex: "batch_size" },
+                    { title: t("order.fabric"), dataIndex: "fabric_id", render: (fid: number) => getFabricById(fid)?.name ?? "—" },
                     {
-                      title:     t("order.fabric"),
-                      dataIndex: "fabric_id",
-                      render:    (fid: number) => getFabricById(fid)?.name ?? "—",
-                    },
-                    {
-                      title:  t("order.patterns"),
+                      title: t("order.patterns"),
                       render: (_: unknown, rec: Order) => (
                         <Space wrap>
                           {rec.order_patterns.map((op) => {
-                            const name =
-                              i18n.language === "zh" && op.pattern.name_zh
-                                ? op.pattern.name_zh
-                                : op.pattern.name_en;
-                            return (
-                              <Tag key={op.id} color={op.pattern.color}>{name}</Tag>
-                            );
+                            const name = i18n.language === "zh" && op.pattern.name_zh ? op.pattern.name_zh : op.pattern.name_en;
+                            return <Tag key={op.id} color={op.pattern.color}>{name}</Tag>;
                           })}
                         </Space>
                       ),
                     },
                     {
-                      title:  "",
+                      title: "",
                       render: (_: unknown, rec: Order) => (
                         <Space>
-                          <Button
-                            size="small"
-                            onClick={() => { setEditOrder(rec); setOrderModal(true); }}
-                          >
-                            {t("common.edit")}
-                          </Button>
-                          <Popconfirm
-                            title={t("common.confirm")}
-                            onConfirm={() => deleteOrder(rec.id).then(loadAll)}
-                          >
+                          <Button size="small" onClick={() => { setEditOrder(rec); setOrderModal(true); }}>{t("common.edit")}</Button>
+                          <Popconfirm title={t("common.confirm")} onConfirm={() => { deleteOrder(rec.id); refresh(); }}>
                             <Button size="small" danger>{t("common.delete")}</Button>
                           </Popconfirm>
                         </Space>
@@ -320,10 +297,10 @@ export default function ProjectDetail() {
                   patterns={patterns}
                   initial={editOrder}
                   onSave={async (vals) => {
-                    if (editOrder) await updateOrder(editOrder.id, vals);
-                    else await createOrder(vals);
+                    const input = vals as unknown as OrderInput;
+                    if (editOrder) updateOrder(editOrder.id, input);
+                    else addOrder(projectId, input);
                     setOrderModal(false);
-                    loadAll();
                   }}
                   onCancel={() => setOrderModal(false)}
                 />
@@ -331,7 +308,7 @@ export default function ProjectDetail() {
             ),
           },
 
-          // ── NESTING ───────────────────────────────────────────────────────
+          // ── NESTING ──────────────────────────────────────────────────────
           {
             key:   "nesting",
             label: t("nesting.title"),
@@ -340,33 +317,18 @@ export default function ProjectDetail() {
                 <Row gutter={24} align="middle">
                   <Col span={8}>
                     <div style={{ marginBottom: 12 }}>
-                      <Text style={{ color: "#888", display: "block", marginBottom: 6 }}>
-                        {t("order.title")}
-                      </Text>
+                      <Text style={{ color: "#888", display: "block", marginBottom: 6 }}>{t("order.title")}</Text>
                       <select
                         value={selectedOrderId ?? ""}
-                        onChange={(e) => {
-                          const v = Number(e.target.value);
-                          setSelectedOrderId(v || null);
-                          if (v) loadRuns(v);
-                        }}
+                        onChange={(e) => setSelectedOrderId(Number(e.target.value) || null)}
                         style={{
-                          width:      "100%",
-                          background: "#1f1f1f",
-                          color:      "#fff",
-                          border:     "1px solid #434343",
-                          borderRadius: 6,
-                          padding:    "6px 10px",
-                          fontSize:   14,
+                          width: "100%", background: "#1f1f1f", color: "#fff",
+                          border: "1px solid #434343", borderRadius: 6, padding: "6px 10px", fontSize: 14,
                         }}
                       >
-                        <option value="">
-                          — {i18n.language === "zh" ? "选择订单" : "Select order"} —
-                        </option>
+                        <option value="">— {i18n.language === "zh" ? "选择订单" : "Select order"} —</option>
                         {orders.map((o) => (
-                          <option key={o.id} value={o.id}>
-                            {o.name} ({o.batch_size} units)
-                          </option>
+                          <option key={o.id} value={o.id}>{o.name} ({o.batch_size} units)</option>
                         ))}
                       </select>
                     </div>
@@ -381,12 +343,8 @@ export default function ProjectDetail() {
                         <Space>
                           <Text style={{ color: "#888" }}>{t("nesting.maxIterations")}</Text>
                           <InputNumber
-                            value={maxIter}
-                            onChange={(v) => setMaxIter(v ?? 500)}
-                            min={50}
-                            max={2000}
-                            size="small"
-                            style={{ width: 80 }}
+                            value={maxIter} onChange={(v) => setMaxIter(v ?? 300)}
+                            min={50} max={1000} size="small" style={{ width: 80 }}
                           />
                         </Space>
                       )}
@@ -394,66 +352,15 @@ export default function ProjectDetail() {
                   </Col>
                   <Col span={9} style={{ textAlign: "right" }}>
                     <Button
-                      type="primary"
-                      size="large"
+                      type="primary" size="large"
                       icon={nesting ? undefined : <ThunderboltOutlined />}
-                      loading={nesting}
-                      disabled={!selectedOrderId}
+                      loading={nesting} disabled={!selectedOrderId}
                       onClick={handleRunNesting}
                     >
                       {nesting ? t("nesting.running") : t("nesting.run")}
                     </Button>
                   </Col>
                 </Row>
-
-                {/* Run history */}
-                {runs.length > 0 && (
-                  <>
-                    <Divider style={{ borderColor: "#303030" }} />
-                    <Text style={{ color: "#888", display: "block", marginBottom: 8 }}>
-                      <HistoryOutlined /> {t("nesting.history")}
-                    </Text>
-                    <Table
-                      dataSource={runs}
-                      rowKey="id"
-                      size="small"
-                      pagination={false}
-                      columns={[
-                        { title: "Run ID", dataIndex: "id", width: 80 },
-                        {
-                          title:     t("nesting.efficiency"),
-                          dataIndex: "efficiency_pct",
-                          render:    (v: number) => (
-                            <Tag color={v >= 85 ? "green" : v >= 75 ? "orange" : "red"}>
-                              {v.toFixed(1)}%
-                            </Tag>
-                          ),
-                        },
-                        {
-                          title:     t("nesting.markerLength"),
-                          dataIndex: "total_length_cm",
-                          render:    (v: number) => (
-                            `${mToDisplayLength(v / 100, unitSystem).toFixed(2)} ${lLabel}`
-                          ),
-                        },
-                        {
-                          title:     t("nesting.totalMaterial"),
-                          dataIndex: "total_material_m",
-                          render:    (v: number) => (
-                            <Text strong>
-                              {mToDisplayLength(v, unitSystem).toFixed(3)} {lLabel}
-                            </Text>
-                          ),
-                        },
-                        {
-                          title:     "Date",
-                          dataIndex: "created_at",
-                          render:    (v: string) => dayjs(v).format("MM-DD HH:mm"),
-                        },
-                      ]}
-                    />
-                  </>
-                )}
               </Card>
             ),
           },
@@ -463,14 +370,7 @@ export default function ProjectDetail() {
             key:   "marker",
             label: t("canvas.title"),
             children: nestResult ? (
-              <div>
-                <MarkerCanvas
-                  result={nestResult}
-                  fabric={activeFabric}
-                  canvasWidth={1100}
-                  canvasHeight={620}
-                />
-              </div>
+              <MarkerCanvas result={nestResult} fabric={activeFabric} canvasWidth={1100} canvasHeight={620} />
             ) : (
               <div style={{ textAlign: "center", padding: 80, color: "#555" }}>
                 <PlayCircleOutlined style={{ fontSize: 40, marginBottom: 12, display: "block" }} />
@@ -498,9 +398,7 @@ export default function ProjectDetail() {
               })()
             ) : (
               <div style={{ textAlign: "center", padding: 80, color: "#555" }}>
-                {i18n.language === "zh"
-                  ? "先运行排料，报告将显示在此处"
-                  : "Run nesting first — reports will appear here"}
+                {i18n.language === "zh" ? "先运行排料，报告将显示在此处" : "Run nesting first — reports will appear here"}
               </div>
             ),
           },

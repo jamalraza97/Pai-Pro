@@ -1,8 +1,7 @@
 import { Card, Table, Button, Space, Divider, Typography, Tag } from "antd";
-import { DownloadOutlined, FilePdfOutlined } from "@ant-design/icons";
+import { DownloadOutlined } from "@ant-design/icons";
 import { useTranslation } from "react-i18next";
 import type { NestResult, Order, Fabric } from "../../types";
-import { exportBomUrl, exportPdfUrl } from "../../api";
 import { useStore } from "../../store";
 import {
   mToDisplayLength, cmToDisplay, cm2ToDisplay,
@@ -33,6 +32,34 @@ export default function BOMCard({ result, order, fabric }: Props) {
   const widthDisplay  = cmToDisplay(fabric.usable_width_cm, unitSystem).toFixed(1);
   const wasteP        = (100 - result.efficiency_pct).toFixed(1);
 
+  // Client-side BOM text download
+  const handleDownloadBom = () => {
+    const lines = [
+      `=== Bill of Materials ===`,
+      `Order: ${order.name}`,
+      `Batch: ${order.batch_size} units`,
+      `Fabric: ${fabric.name} (${widthDisplay} ${wLabel} wide)`,
+      ``,
+      `Net length:       ${netDisplay.toFixed(2)} ${lLabel}`,
+      `+ Shrinkage (${fabric.shrinkage_pct}%): + ${shrinkDisplay.toFixed(2)} ${lLabel}`,
+      `Total to purchase: ${totalDisplay.toFixed(3)} ${lLabel}`,
+      ``,
+      `Efficiency: ${result.efficiency_pct.toFixed(1)}%   Waste: ${wasteP}%`,
+      ``,
+      `--- Pattern Breakdown ---`,
+      ...order.order_patterns.map((op) => {
+        const qty = op.qty_override ?? op.pattern.qty_per_unit;
+        return `  ${op.pattern.name_en}: ${qty}/unit × ${order.batch_size} = ${order.batch_size * qty} pcs`;
+      }),
+    ];
+    const blob = new Blob([lines.join("\n")], { type: "text/plain" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `BOM-${order.name.replace(/\s+/g, "_")}.txt`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+  };
+
   const patternRows = order.order_patterns.map((op) => {
     const qty       = op.qty_override ?? op.pattern.qty_per_unit;
     const totalPcs  = order.batch_size * qty;
@@ -45,25 +72,9 @@ export default function BOMCard({ result, order, fabric }: Props) {
     <Card
       title={t("report.bom")}
       extra={
-        <Space>
-          <Button
-            icon={<DownloadOutlined />}
-            size="small"
-            href={exportBomUrl(result.run_id, lang)}
-            target="_blank"
-          >
-            {t("report.exportBom")}
-          </Button>
-          <Button
-            icon={<FilePdfOutlined />}
-            size="small"
-            type="primary"
-            href={exportPdfUrl(result.run_id, lang)}
-            target="_blank"
-          >
-            {t("report.exportPdf")}
-          </Button>
-        </Space>
+        <Button icon={<DownloadOutlined />} size="small" onClick={handleDownloadBom}>
+          {t("report.exportBom")}
+        </Button>
       }
     >
       {/* Header block */}
