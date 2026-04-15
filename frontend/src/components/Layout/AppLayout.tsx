@@ -42,17 +42,44 @@ export default function AppLayout({ children }: AppLayoutProps) {
         onCollapse={setCollapsed}
         theme="dark"
         width={220}
-        style={{ background: "#141414" }}
+        style={{
+          background: "linear-gradient(180deg, #0c1220 0%, #111827 50%, #141414 100%)",
+          borderRight: "1px solid #1e2d47",
+        }}
       >
-        <div style={{ padding: "16px 12px", borderBottom: "1px solid #303030" }}>
+        {/* Logo area */}
+        <div
+          style={{
+            padding: collapsed ? "16px 12px" : "16px 16px",
+            borderBottom: "1px solid #1e2d47",
+            background: "rgba(22, 119, 255, 0.06)",
+          }}
+        >
           <Space align="center">
-            <ScissorOutlined style={{ color: "#1677ff", fontSize: 22 }} />
+            <div
+              style={{
+                width: 36, height: 36,
+                background: "linear-gradient(135deg, #1677ff, #7c3aed)",
+                borderRadius: 9,
+                display: "flex", alignItems: "center", justifyContent: "center",
+                boxShadow: "0 4px 14px rgba(22,119,255,0.35)",
+                flexShrink: 0,
+              }}
+            >
+              <ScissorOutlined style={{ color: "#fff", fontSize: 18 }} />
+            </div>
             {!collapsed && (
-              <div>
-                <Title level={5} style={{ color: "#fff", margin: 0, lineHeight: 1.2 }}>
+              <div style={{ overflow: "hidden" }}>
+                <Title
+                  level={5}
+                  className="pb-gradient-text"
+                  style={{ margin: 0, lineHeight: 1.25 }}
+                >
                   {t("app.title")}
                 </Title>
-                <Text style={{ color: "#888", fontSize: 11 }}>{t("app.subtitle")}</Text>
+                <Text style={{ color: "#4a6080", fontSize: 10, display: "block" }}>
+                  {t("app.subtitle")}
+                </Text>
               </div>
             )}
           </Space>
@@ -62,7 +89,7 @@ export default function AppLayout({ children }: AppLayoutProps) {
           theme="dark"
           mode="inline"
           selectedKeys={[selectedKey]}
-          style={{ background: "#141414", marginTop: 8 }}
+          style={{ background: "transparent", marginTop: 8, border: "none" }}
           items={[
             {
               key: "projects",
@@ -77,24 +104,24 @@ export default function AppLayout({ children }: AppLayoutProps) {
       <Layout>
         <Header
           style={{
-            background: "#1f1f1f",
+            background: "linear-gradient(90deg, #111827 0%, #0f172a 100%)",
             padding: "0 24px",
             display: "flex",
             alignItems: "center",
             justifyContent: "space-between",
-            borderBottom: "1px solid #303030",
+            borderBottom: "1px solid #1e2d47",
+            boxShadow: "0 2px 12px rgba(0,0,0,0.3)",
           }}
         >
           <div />
-          <Space size={12}>
-            {/* Unit system selector */}
-            <Space size={6}>
-              <ColumnWidthOutlined style={{ color: "#888" }} />
+          <Space size={16}>
+            <Space size={8}>
+              <ColumnWidthOutlined style={{ color: "#4a6080" }} />
               <Select
                 value={unitSystem}
                 onChange={(v: UnitSystem) => setUnitSystem(v)}
                 size="small"
-                style={{ width: 160 }}
+                style={{ width: 170 }}
                 options={[
                   { value: "metric",   label: t("units.metric") },
                   { value: "imperial", label: t("units.imperial") },
@@ -103,13 +130,16 @@ export default function AppLayout({ children }: AppLayoutProps) {
               />
             </Space>
 
-            {/* Language toggle */}
             <Tooltip title={i18n.language === "en" ? "切换中文" : "Switch to English"}>
               <Button
                 icon={<GlobalOutlined />}
                 onClick={toggleLang}
                 type="text"
-                style={{ color: "#fff" }}
+                style={{
+                  color: "#a0aec0",
+                  border: "1px solid #1e2d47",
+                  borderRadius: 6,
+                }}
               >
                 {t("app.lang")}
               </Button>
@@ -117,20 +147,25 @@ export default function AppLayout({ children }: AppLayoutProps) {
           </Space>
         </Header>
 
-        <Content style={{ margin: 0, background: "#0a0a0a", minHeight: "calc(100vh - 64px)" }}>
+        <Content
+          style={{
+            margin: 0,
+            background: "linear-gradient(180deg, #0a0d14 0%, #0a0a0a 100%)",
+            minHeight: "calc(100vh - 64px)",
+          }}
+        >
           {children}
         </Content>
 
-        {/* Footer */}
         <div
           style={{
-            background:    "#141414",
-            borderTop:     "1px solid #1f1f1f",
-            padding:       "10px 24px",
-            textAlign:     "center",
+            background:  "linear-gradient(90deg, #0c1220 0%, #141414 100%)",
+            borderTop:   "1px solid #1e2d47",
+            padding:     "10px 24px",
+            textAlign:   "center",
           }}
         >
-          <Text style={{ color: "#444", fontSize: 12 }}>
+          <Text style={{ color: "#2a3a50", fontSize: 12 }}>
             {t("app.createdBy")}
           </Text>
         </div>

@@ -147,5 +147,29 @@
     "yd": "yd",
     "pct": "%",
     "pcs": "pcs"
+  },
+  "tooltip": {
+    "fabricName":    "A short, memorable name for this fabric (e.g. Poly Canvas 150 cm)",
+    "totalWidth":    "The full physical width of the roll from edge to edge, including selvedge strips",
+    "usableWidth":   "The width you can actually cut — total width minus both selvedge strips",
+    "fabricType":    "One-way: fabric has a direction (e.g. print). Two-way: can be flipped. Mirrored: any orientation allowed.",
+    "repeatH":       "Horizontal print repeat distance. Enter 0 for solid or non-repeat fabrics.",
+    "repeatV":       "Vertical print repeat distance. Enter 0 for solid or non-repeat fabrics.",
+    "shrinkage":     "Expected shrinkage after washing (%). The total purchase quantity is automatically increased by this amount.",
+    "cuttingGap":    "Minimum gap between cut pieces on the marker — usually the cutter blade width in millimetres.",
+    "patternNameEn": "English name for this pattern piece (e.g. Front Panel, Sleeve, Pocket Flap)",
+    "patternNameZh": "Chinese name for this piece — optional, displayed when the UI language is set to Chinese",
+    "grainAngle":    "Angle of the grain line from horizontal. 0° = horizontal grain, 90° = vertical grain.",
+    "rotation":      "Controls whether the nesting algorithm may rotate this piece to save fabric. 'None' keeps it fixed.",
+    "mirror":        "Allow the piece to be flipped horizontally. Useful for symmetric pieces that are identical when mirrored.",
+    "qtyPerUnit":    "How many of this piece are cut per finished garment unit.",
+    "color":         "Colour used to represent this piece on the marker canvas and in reports.",
+    "rectWidth":     "Width of the pattern piece bounding box in the current unit system.",
+    "rectHeight":    "Height of the pattern piece bounding box in the current unit system.",
+    "orderName":     "A descriptive label for this production run (e.g. Spring 2026 — Batch 1).",
+    "batchSize":     "Number of finished garment units in this production run.",
+    "orderFabric":   "Which fabric roll to use for this order's marker layout.",
+    "rollCap":       "Maximum length of a single fabric roll in metres. Leave blank for unlimited length.",
+    "qtyOverride":   "Override the qty per unit for this specific order. Leave blank to use the pattern's default quantity."
   }
 }

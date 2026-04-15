@@ -1,0 +1,88 @@
+/* ════════════════════════════════════════════════════════════════
+   Pai Ban Pro – Global theme accents
+   ════════════════════════════════════════════════════════════════ */
+
+/* ── Gradient text ──────────────────────────────────────────────── */
+.pb-gradient-text {
+  background: linear-gradient(135deg, #1677ff 0%, #7c3aed 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+/* ── Glow hover on cards ────────────────────────────────────────── */
+.pb-hover-glow {
+  transition: box-shadow 0.25s ease, transform 0.25s ease, border-color 0.25s ease !important;
+}
+.pb-hover-glow:hover {
+  box-shadow: 0 4px 28px rgba(22, 119, 255, 0.18), 0 2px 8px rgba(0,0,0,0.4) !important;
+  transform: translateY(-2px);
+  border-color: #1e3a5f !important;
+}
+
+/* ── Gradient top-accent bar on project cards ───────────────────── */
+.pb-card-accent {
+  position: relative;
+  overflow: hidden;
+}
+.pb-card-accent::before {
+  content: '';
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  height: 2px;
+  background: linear-gradient(90deg, #1677ff 0%, #7c3aed 100%);
+  z-index: 1;
+}
+
+/* ── Gradient icon container ────────────────────────────────────── */
+.pb-icon-box {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 10px;
+  flex-shrink: 0;
+}
+
+/* ── Section header accent bar ──────────────────────────────────── */
+.pb-section-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+.pb-section-header::before {
+  content: '';
+  display: block;
+  width: 4px;
+  height: 20px;
+  border-radius: 2px;
+  background: linear-gradient(180deg, #1677ff 0%, #7c3aed 100%);
+  flex-shrink: 0;
+}
+
+/* ── Fade-in animation ──────────────────────────────────────────── */
+@keyframes pb-fade-in {
+  from { opacity: 0; transform: translateY(6px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+.pb-fade-in {
+  animation: pb-fade-in 0.3s ease both;
+}
+
+/* ── Modal header gradient line ─────────────────────────────────── */
+.pb-modal .ant-modal-header {
+  border-bottom: 1px solid transparent;
+  background: linear-gradient(180deg, #1a1f2e 0%, #141414 100%);
+  border-radius: 8px 8px 0 0;
+}
+
+/* ── Custom scrollbar ───────────────────────────────────────────── */
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: #0a0a0a; }
+::-webkit-scrollbar-thumb { background: #2a2a3e; border-radius: 4px; }
+::-webkit-scrollbar-thumb:hover { background: #1677ff55; }
+
+/* ── Tooltip question icon override ─────────────────────────────── */
+.ant-form-item-tooltip {
+  color: #1677ff !important;
+}

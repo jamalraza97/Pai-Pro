@@ -18,10 +18,13 @@ export default function App() {
       theme={{
         algorithm: theme.darkAlgorithm,
         token: {
-          colorPrimary: "#1677ff",
-          borderRadius: 6,
-          colorBgContainer: "#141414",
-          colorBgElevated: "#1f1f1f",
+          colorPrimary:      "#1677ff",
+          borderRadius:      8,
+          colorBgContainer:  "#141414",
+          colorBgElevated:   "#1c1c2e",
+          colorBorder:       "#2a2a3e",
+          colorBorderSecondary: "#222238",
+          fontFamily:        "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif",
         },
       }}
     >

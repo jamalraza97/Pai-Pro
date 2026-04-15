@@ -2,9 +2,12 @@ import { useState } from "react";
 import {
   Card, Button, Space, Table, Tag, Popconfirm, Modal, Form,
   Input, InputNumber, Select, Switch, Divider, message, Row, Col,
-  Typography, Segmented,
+  Typography, Segmented, Tooltip,
 } from "antd";
-import { PlusOutlined, EditOutlined, DeleteOutlined } from "@ant-design/icons";
+import {
+  PlusOutlined, EditOutlined, DeleteOutlined,
+  ScissorOutlined, QuestionCircleOutlined,
+} from "@ant-design/icons";
 import { useTranslation } from "react-i18next";
 import type { Pattern } from "../../types";
 import { useStore } from "../../store";
@@ -204,9 +207,29 @@ export default function PatternLibrary({ projectId, patterns, onRefresh }: Props
 
   return (
     <Card
-      title={t("pattern.title")}
+      title={
+        <Space>
+          <div style={{
+            width: 26, height: 26,
+            background: "linear-gradient(135deg, #7c3aed, #1677ff)",
+            borderRadius: 6,
+            display: "flex", alignItems: "center", justifyContent: "center",
+          }}>
+            <ScissorOutlined style={{ color: "#fff", fontSize: 13 }} />
+          </div>
+          {t("pattern.title")}
+        </Space>
+      }
+      style={{
+        background: "linear-gradient(135deg, #0f1623 0%, #141414 100%)",
+        border: "1px solid #1e2d47",
+        borderRadius: 12,
+      }}
       extra={
-        <Button type="primary" icon={<PlusOutlined />} onClick={openAdd}>
+        <Button
+          type="primary" icon={<PlusOutlined />} onClick={openAdd}
+          style={{ background: "linear-gradient(135deg, #7c3aed, #1677ff)", border: "none" }}
+        >
           {t("pattern.add")}
         </Button>
       }
@@ -232,33 +255,58 @@ export default function PatternLibrary({ projectId, patterns, onRefresh }: Props
 
       <Modal
         open={modalOpen}
-        title={editing ? t("pattern.edit") : t("pattern.add")}
+        title={
+          <Space>
+            <div style={{
+              width: 28, height: 28,
+              background: "linear-gradient(135deg, #7c3aed, #1677ff)",
+              borderRadius: 6,
+              display: "flex", alignItems: "center", justifyContent: "center",
+            }}>
+              <ScissorOutlined style={{ color: "#fff", fontSize: 14 }} />
+            </div>
+            {editing ? t("pattern.edit") : t("pattern.add")}
+          </Space>
+        }
         onCancel={() => setModalOpen(false)}
         footer={null}
         width={700}
       >
-        <Form form={form} layout="vertical" onFinish={handleSave}>
+        <Form form={form} layout="vertical" onFinish={handleSave} style={{ marginTop: 16 }}>
           <Row gutter={16}>
             <Col span={12}>
-              <Form.Item name="name_en" label={t("pattern.nameEn")} rules={[{ required: true }]}>
-                <Input />
+              <Form.Item
+                name="name_en" label={t("pattern.nameEn")}
+                rules={[{ required: true }]}
+                tooltip={t("tooltip.patternNameEn")}
+              >
+                <Input placeholder="e.g. Front Panel" />
               </Form.Item>
             </Col>
             <Col span={12}>
-              <Form.Item name="name_zh" label={t("pattern.nameZh")}>
-                <Input />
+              <Form.Item
+                name="name_zh" label={t("pattern.nameZh")}
+                tooltip={t("tooltip.patternNameZh")}
+              >
+                <Input placeholder="例如：前片" />
               </Form.Item>
             </Col>
           </Row>
 
           <Row gutter={16}>
             <Col span={8}>
-              <Form.Item name="grain_angle_deg" label={t("pattern.grainAngle")}>
+              <Form.Item
+                name="grain_angle_deg" label={t("pattern.grainAngle")}
+                tooltip={t("tooltip.grainAngle")}
+              >
                 <InputNumber min={0} max={360} style={{ width:"100%" }} addonAfter="°" />
               </Form.Item>
             </Col>
             <Col span={8}>
-              <Form.Item name="rotation_allowed" label={t("pattern.rotation")}>
+              <Form.Item
+                name="rotation_allowed" label={t("pattern.rotation")}
+                tooltip={t("tooltip.rotation")}
+              >
                 <Select>
                   {ROTATION_OPTIONS.map((r) => (
                     <Select.Option key={r} value={r}>{t(`pattern.rotation.${r}`)}</Select.Option>
@@ -267,7 +315,10 @@ export default function PatternLibrary({ projectId, patterns, onRefresh }: Props
               </Form.Item>
             </Col>
             <Col span={8}>
-              <Form.Item name="qty_per_unit" label={t("pattern.qtyPerUnit")}>
+              <Form.Item
+                name="qty_per_unit" label={t("pattern.qtyPerUnit")}
+                tooltip={t("tooltip.qtyPerUnit")}
+              >
                 <InputNumber min={1} style={{ width:"100%" }} />
               </Form.Item>
             </Col>
@@ -275,12 +326,19 @@ export default function PatternLibrary({ projectId, patterns, onRefresh }: Props
 
           <Row gutter={16}>
             <Col span={8}>
-              <Form.Item name="mirror_allowed" label={t("pattern.mirror")} valuePropName="checked">
+              <Form.Item
+                name="mirror_allowed" label={t("pattern.mirror")}
+                valuePropName="checked"
+                tooltip={t("tooltip.mirror")}
+              >
                 <Switch />
               </Form.Item>
             </Col>
             <Col span={16}>
-              <Form.Item name="color" label={t("pattern.color")}>
+              <Form.Item
+                name="color" label={t("pattern.color")}
+                tooltip={t("tooltip.color")}
+              >
                 <Space wrap>
                   {PALETTE.map((c) => (
                     <div
@@ -318,9 +376,14 @@ export default function PatternLibrary({ projectId, patterns, onRefresh }: Props
             <Row gutter={16}>
               <Col span={12}>
                 <div style={{ marginBottom: 16 }}>
-                  <Text style={{ color:"#888", fontSize:12, display:"block", marginBottom:4 }}>
-                    {t("pattern.width")} ({wLabel})
-                  </Text>
+                  <Space size={4} style={{ marginBottom: 4 }}>
+                    <Text style={{ color:"#888", fontSize:12 }}>
+                      {t("pattern.width")} ({wLabel})
+                    </Text>
+                    <Tooltip title={t("tooltip.rectWidth")}>
+                      <QuestionCircleOutlined style={{ color:"#1677ff", fontSize:11, cursor:"help" }} />
+                    </Tooltip>
+                  </Space>
                   <InputNumber
                     min={0.1}
                     step={0.1}
@@ -328,15 +391,20 @@ export default function PatternLibrary({ projectId, patterns, onRefresh }: Props
                     onChange={(v) => setRectW(v ?? null)}
                     addonAfter={wLabel}
                     style={{ width:"100%" }}
-                    placeholder={`e.g. 30`}
+                    placeholder="e.g. 30"
                   />
                 </div>
               </Col>
               <Col span={12}>
                 <div style={{ marginBottom: 16 }}>
-                  <Text style={{ color:"#888", fontSize:12, display:"block", marginBottom:4 }}>
-                    {t("pattern.height")} ({wLabel})
-                  </Text>
+                  <Space size={4} style={{ marginBottom: 4 }}>
+                    <Text style={{ color:"#888", fontSize:12 }}>
+                      {t("pattern.height")} ({wLabel})
+                    </Text>
+                    <Tooltip title={t("tooltip.rectHeight")}>
+                      <QuestionCircleOutlined style={{ color:"#1677ff", fontSize:11, cursor:"help" }} />
+                    </Tooltip>
+                  </Space>
                   <InputNumber
                     min={0.1}
                     step={0.1}
@@ -344,7 +412,7 @@ export default function PatternLibrary({ projectId, patterns, onRefresh }: Props
                     onChange={(v) => setRectH(v ?? null)}
                     addonAfter={wLabel}
                     style={{ width:"100%" }}
-                    placeholder={`e.g. 20`}
+                    placeholder="e.g. 20"
                   />
                 </div>
               </Col>
@@ -403,7 +471,12 @@ export default function PatternLibrary({ projectId, patterns, onRefresh }: Props
           <Form.Item style={{ marginBottom:0, textAlign:"right", marginTop:16 }}>
             <Space>
               <Button onClick={() => setModalOpen(false)}>{t("common.cancel")}</Button>
-              <Button type="primary" htmlType="submit">{t("common.save")}</Button>
+              <Button
+                type="primary" htmlType="submit"
+                style={{ background:"linear-gradient(135deg, #7c3aed, #1677ff)", border:"none" }}
+              >
+                {t("common.save")}
+              </Button>
             </Space>
           </Form.Item>
         </Form>
