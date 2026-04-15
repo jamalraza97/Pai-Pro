@@ -65,7 +65,20 @@ export default function BOMCard({ result, order, fabric }: Props) {
     const totalPcs  = order.batch_size * qty;
     const name      = lang === "zh" && op.pattern.name_zh ? op.pattern.name_zh : op.pattern.name_en;
     const areaDisp  = cm2ToDisplay(op.pattern.area_cm2, unitSystem);
-    return { key: op.id, name, qty, totalPcs, area: areaDisp };
+
+    // Bounding box width of the pattern polygon
+    const pts = op.pattern.polygon_json as [number, number][];
+    const xs  = pts.map((p) => p[0]);
+    const pieceBbWidthCm = Math.max(...xs) - Math.min(...xs);
+    const pieceWidthDisp = cmToDisplay(pieceBbWidthCm, unitSystem);
+    const fitsPerRow     = pieceBbWidthCm > 0
+      ? Math.floor(fabric.usable_width_cm / pieceBbWidthCm)
+      : 0;
+    const widthUsagePct  = fitsPerRow > 0
+      ? ((pieceBbWidthCm * fitsPerRow) / fabric.usable_width_cm * 100)
+      : 0;
+
+    return { key: op.id, name, qty, totalPcs, area: areaDisp, pieceWidthDisp, fitsPerRow, widthUsagePct };
   });
 
   return (
@@ -164,6 +177,25 @@ export default function BOMCard({ result, order, fabric }: Props) {
             title:     lang === "zh" ? `面积 (${aLabel})` : `Area (${aLabel})`,
             dataIndex: "area",
             render:    (v: number) => `${v.toFixed(1)} ${aLabel}`,
+          },
+          {
+            title:     lang === "zh" ? `裁片宽 (${wLabel})` : `${t("pattern.pieceWidth")} (${wLabel})`,
+            dataIndex: "pieceWidthDisp",
+            render:    (v: number) => `${v.toFixed(1)} ${wLabel}`,
+          },
+          {
+            title:     lang === "zh" ? t("pattern.fitsPerRow") : t("pattern.fitsPerRow"),
+            dataIndex: "fitsPerRow",
+            render:    (v: number) => <Tag color={v >= 2 ? "green" : "orange"}>{v}</Tag>,
+          },
+          {
+            title:     lang === "zh" ? t("pattern.widthUsage") : t("pattern.widthUsage"),
+            dataIndex: "widthUsagePct",
+            render:    (v: number) => (
+              <Tag color={v >= 80 ? "green" : v >= 60 ? "orange" : "red"}>
+                {v.toFixed(1)}%
+              </Tag>
+            ),
           },
         ]}
       />

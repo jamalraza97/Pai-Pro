@@ -120,6 +120,20 @@ export default function AppLayout({ children }: AppLayoutProps) {
         <Content style={{ margin: 0, background: "#0a0a0a", minHeight: "calc(100vh - 64px)" }}>
           {children}
         </Content>
+
+        {/* Footer */}
+        <div
+          style={{
+            background:    "#141414",
+            borderTop:     "1px solid #1f1f1f",
+            padding:       "10px 24px",
+            textAlign:     "center",
+          }}
+        >
+          <Text style={{ color: "#444", fontSize: 12 }}>
+            {t("app.createdBy")}
+          </Text>
+        </div>
       </Layout>
     </Layout>
   );

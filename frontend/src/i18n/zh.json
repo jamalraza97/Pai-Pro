@@ -1,8 +1,9 @@
 {
   "app": {
-    "title": "智能排料系统",
-    "subtitle": "数字化面料嵌套系统",
-    "lang": "English"
+    "title": "排版Pro",
+    "subtitle": "数字化面料排料系统",
+    "lang": "English",
+    "createdBy": "贾玛 制作"
   },
   "nav": {
     "projects": "项目",
@@ -56,10 +57,18 @@
     "edit": "编辑纸样",
     "delete": "删除纸样",
     "importDxf": "导入 DXF",
+    "shapeMode": "形状输入方式",
+    "shapeMode.rect": "矩形（宽 × 高）",
+    "shapeMode.poly": "自定义多边形",
+    "width": "宽度",
+    "height": "高度",
     "drawManual": "手动绘制多边形",
     "points": "多边形顶点（x, y 单位：厘米）",
     "addPoint": "添加顶点",
-    "clearPoints": "清除"
+    "clearPoints": "清除",
+    "pieceWidth": "裁片宽度",
+    "fitsPerRow": "每行可排数",
+    "widthUsage": "幅宽利用"
   },
   "order": {
     "title": "订单",

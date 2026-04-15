@@ -1,8 +1,9 @@
 {
   "app": {
-    "title": "Smart Marker",
+    "title": "Pai Ban Pro",
     "subtitle": "Digital Fabric Nesting System",
-    "lang": "中文"
+    "lang": "中文",
+    "createdBy": "Created by Jamal"
   },
   "nav": {
     "projects": "Projects",
@@ -56,10 +57,18 @@
     "edit": "Edit Pattern",
     "delete": "Delete Pattern",
     "importDxf": "Import DXF",
+    "shapeMode": "Shape Input",
+    "shapeMode.rect": "Rectangle (W × H)",
+    "shapeMode.poly": "Custom Polygon",
+    "width": "Width",
+    "height": "Height",
     "drawManual": "Draw Manual Polygon",
     "points": "Polygon Points (x, y in cm)",
     "addPoint": "Add Point",
-    "clearPoints": "Clear"
+    "clearPoints": "Clear",
+    "pieceWidth": "Piece Width",
+    "fitsPerRow": "Fits per Row",
+    "widthUsage": "Width Usage"
   },
   "order": {
     "title": "Orders",
