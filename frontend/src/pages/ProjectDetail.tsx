@@ -20,6 +20,7 @@ import OrderForm from "../components/OrderForm";
 import MarkerCanvas from "../components/MarkerCanvas";
 import EfficiencyCard from "../components/Reports/EfficiencyCard";
 import BOMCard from "../components/Reports/BOMCard";
+import QuickCalc from "../components/QuickCalc";
 
 const { Title, Text } = Typography;
 
@@ -378,6 +379,15 @@ export default function ProjectDetail() {
                   ? "先在「执行排料」中运行排料，结果将显示在此处"
                   : "Run nesting first — the marker map will appear here"}
               </div>
+            ),
+          },
+
+          // ── QUICK CALC ───────────────────────────────────────────────────
+          {
+            key:   "quickcalc",
+            label: i18n.language === "zh" ? "幅宽测算" : "Quick Calc",
+            children: (
+              <QuickCalc fabrics={fabrics} patterns={patterns} />
             ),
           },
 

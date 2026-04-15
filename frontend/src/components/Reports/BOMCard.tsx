@@ -1,4 +1,4 @@
-import { Card, Table, Button, Space, Divider, Typography, Tag } from "antd";
+import { Card, Table, Button, Space, Divider, Typography, Tag, Progress } from "antd";
 import { DownloadOutlined } from "@ant-design/icons";
 import { useTranslation } from "react-i18next";
 import type { NestResult, Order, Fabric } from "../../types";
@@ -66,19 +66,26 @@ export default function BOMCard({ result, order, fabric }: Props) {
     const name      = lang === "zh" && op.pattern.name_zh ? op.pattern.name_zh : op.pattern.name_en;
     const areaDisp  = cm2ToDisplay(op.pattern.area_cm2, unitSystem);
 
-    // Bounding box width of the pattern polygon
+    // Bounding box of the pattern polygon
     const pts = op.pattern.polygon_json as [number, number][];
     const xs  = pts.map((p) => p[0]);
-    const pieceBbWidthCm = Math.max(...xs) - Math.min(...xs);
-    const pieceWidthDisp = cmToDisplay(pieceBbWidthCm, unitSystem);
-    const fitsPerRow     = pieceBbWidthCm > 0
-      ? Math.floor(fabric.usable_width_cm / pieceBbWidthCm)
-      : 0;
-    const widthUsagePct  = fitsPerRow > 0
-      ? ((pieceBbWidthCm * fitsPerRow) / fabric.usable_width_cm * 100)
-      : 0;
+    const pieceBbWidthCm  = Math.max(...xs) - Math.min(...xs);
+    const pieceWidthDisp  = cmToDisplay(pieceBbWidthCm, unitSystem);
+    const fitsPerRow      = pieceBbWidthCm > 0
+      ? Math.floor(fabric.usable_width_cm / pieceBbWidthCm) : 0;
+    const usedWidthCm     = fitsPerRow * pieceBbWidthCm;
+    const wastedWidthCm   = fabric.usable_width_cm - usedWidthCm;
+    const widthUsagePct   = fitsPerRow > 0
+      ? (usedWidthCm / fabric.usable_width_cm) * 100 : 0;
+    const wastePct        = 100 - widthUsagePct;
 
-    return { key: op.id, name, qty, totalPcs, area: areaDisp, pieceWidthDisp, fitsPerRow, widthUsagePct };
+    return {
+      key: op.id, name, qty, totalPcs, area: areaDisp,
+      pieceWidthDisp, fitsPerRow,
+      usedWidthDisp:   cmToDisplay(usedWidthCm, unitSystem),
+      wastedWidthDisp: cmToDisplay(wastedWidthCm, unitSystem),
+      widthUsagePct, wastePct,
+    };
   });
 
   return (
@@ -166,35 +173,65 @@ export default function BOMCard({ result, order, fabric }: Props) {
         size="small"
         pagination={false}
         columns={[
-          { title: lang === "zh" ? "纸样名称" : "Pattern",       dataIndex: "name" },
-          { title: lang === "zh" ? "每件数量" : "Qty/unit",       dataIndex: "qty" },
+          {
+            title: lang === "zh" ? "纸样名称" : "Pattern",
+            dataIndex: "name",
+            render: (v: string, r: typeof patternRows[0]) => (
+              <Space>
+                <span style={{ display:"inline-block", width:10, height:10, borderRadius:2, background: order.order_patterns.find(op => {
+                  const nm = lang === "zh" && op.pattern.name_zh ? op.pattern.name_zh : op.pattern.name_en;
+                  return nm === v && op.id === r.key;
+                })?.pattern.color ?? "#888" }} />
+                <Text strong>{v}</Text>
+              </Space>
+            ),
+          },
+          { title: lang === "zh" ? "每件" : "Qty/unit", dataIndex: "qty" },
           {
             title:     lang === "zh" ? "总片数" : "Total pieces",
             dataIndex: "totalPcs",
             render:    (v: number) => <Tag color="blue">{v} {t("common.pcs")}</Tag>,
           },
           {
-            title:     lang === "zh" ? `面积 (${aLabel})` : `Area (${aLabel})`,
-            dataIndex: "area",
-            render:    (v: number) => `${v.toFixed(1)} ${aLabel}`,
-          },
-          {
-            title:     lang === "zh" ? `裁片宽 (${wLabel})` : `${t("pattern.pieceWidth")} (${wLabel})`,
+            title:     lang === "zh" ? `裁片宽 (${wLabel})` : `Piece Width (${wLabel})`,
             dataIndex: "pieceWidthDisp",
             render:    (v: number) => `${v.toFixed(1)} ${wLabel}`,
           },
           {
-            title:     lang === "zh" ? t("pattern.fitsPerRow") : t("pattern.fitsPerRow"),
+            title:     lang === "zh" ? "每行排数" : "Fits / Row",
             dataIndex: "fitsPerRow",
-            render:    (v: number) => <Tag color={v >= 2 ? "green" : "orange"}>{v}</Tag>,
+            render:    (v: number) => <Tag color={v >= 2 ? "blue" : "orange"}>{v > 0 ? `× ${v}` : "—"}</Tag>,
           },
           {
-            title:     lang === "zh" ? t("pattern.widthUsage") : t("pattern.widthUsage"),
-            dataIndex: "widthUsagePct",
-            render:    (v: number) => (
-              <Tag color={v >= 80 ? "green" : v >= 60 ? "orange" : "red"}>
-                {v.toFixed(1)}%
-              </Tag>
+            title:     lang === "zh" ? `有效幅宽 (${wLabel})` : `Width Used (${wLabel})`,
+            render:    (_: unknown, r: typeof patternRows[0]) => (
+              <Space direction="vertical" size={2} style={{ minWidth: 100 }}>
+                <Text>
+                  {r.usedWidthDisp.toFixed(1)}{" "}
+                  <Text style={{ color:"#888", fontSize:11 }}>
+                    / {widthDisplay} {wLabel}
+                  </Text>
+                </Text>
+                <Progress
+                  percent={parseFloat(r.widthUsagePct.toFixed(1))}
+                  size="small"
+                  strokeColor={r.widthUsagePct >= 80 ? "#52c41a" : r.widthUsagePct >= 60 ? "#faad14" : "#ff4d4f"}
+                  showInfo={false}
+                />
+              </Space>
+            ),
+          },
+          {
+            title:     lang === "zh" ? "幅宽利用 / 浪费" : "Usage / Waste",
+            render:    (_: unknown, r: typeof patternRows[0]) => (
+              <Space direction="vertical" size={1}>
+                <Tag color={r.widthUsagePct >= 80 ? "green" : r.widthUsagePct >= 60 ? "orange" : "red"}>
+                  {r.widthUsagePct.toFixed(1)}% used
+                </Tag>
+                <Tag color="default" style={{ fontSize:11 }}>
+                  {r.wastedWidthDisp.toFixed(1)} {wLabel} waste ({r.wastePct.toFixed(1)}%)
+                </Tag>
+              </Space>
             ),
           },
         ]}
