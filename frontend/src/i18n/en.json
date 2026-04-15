@@ -108,6 +108,17 @@
     "totalPurchase": "Total to Purchase",
     "patternBreakdown": "Pattern Breakdown"
   },
+  "units": {
+    "label": "Units",
+    "metric": "Metric (cm / m)",
+    "imperial": "Imperial (in / yd)",
+    "widthHint": "Width values in",
+    "lengthHint": "Length values in",
+    "downloadPng": "Download PNG",
+    "legend": "Piece Legend",
+    "selvedge": "Selvedge (unusable)",
+    "markerStats": "Marker Stats"
+  },
   "common": {
     "save": "Save",
     "cancel": "Cancel",
@@ -123,6 +134,8 @@
     "cm": "cm",
     "mm": "mm",
     "m": "m",
+    "in": "in",
+    "yd": "yd",
     "pct": "%",
     "pcs": "pcs"
   }

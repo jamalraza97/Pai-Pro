@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import type { Project, Fabric, Pattern, Order, NestResult } from "../types";
+import type { UnitSystem } from "../utils/units";
 
 interface AppStore {
   // Current project context
@@ -23,7 +24,13 @@ interface AppStore {
   // Selected order for nesting/canvas
   selectedOrderId: number | null;
   setSelectedOrderId: (id: number | null) => void;
+
+  // Unit system preference
+  unitSystem: UnitSystem;
+  setUnitSystem: (u: UnitSystem) => void;
 }
+
+const savedUnit = (localStorage.getItem("sm_unit") as UnitSystem) ?? "metric";
 
 export const useStore = create<AppStore>((set) => ({
   currentProject: null,
@@ -43,4 +50,10 @@ export const useStore = create<AppStore>((set) => ({
 
   selectedOrderId: null,
   setSelectedOrderId: (id) => set({ selectedOrderId: id }),
+
+  unitSystem: savedUnit,
+  setUnitSystem: (u) => {
+    localStorage.setItem("sm_unit", u);
+    set({ unitSystem: u });
+  },
 }));

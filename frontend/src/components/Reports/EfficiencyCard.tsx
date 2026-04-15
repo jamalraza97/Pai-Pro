@@ -1,6 +1,8 @@
 import { Card, Progress, Statistic, Row, Col, Alert, Tag, Typography } from "antd";
 import { useTranslation } from "react-i18next";
 import type { NestResult } from "../../types";
+import { useStore } from "../../store";
+import { mToDisplayLength, lengthLabel } from "../../utils/units";
 
 const { Text } = Typography;
 
@@ -10,8 +12,13 @@ interface Props {
 
 export default function EfficiencyCard({ result }: Props) {
   const { t } = useTranslation();
+  const { unitSystem } = useStore();
+  const lLabel = lengthLabel(unitSystem);
 
   const { efficiency_pct, total_length_cm, total_material_m, filling_suggestions } = result;
+
+  const netDisplay   = mToDisplayLength(total_length_cm / 100, unitSystem);
+  const totalDisplay = mToDisplayLength(total_material_m, unitSystem);
 
   const getColor = (pct: number) => {
     if (pct >= 85) return "#52c41a";
@@ -20,7 +27,7 @@ export default function EfficiencyCard({ result }: Props) {
   };
 
   const statusColor = getColor(efficiency_pct);
-  const wasteColor = efficiency_pct < 75 ? "red" : efficiency_pct < 85 ? "orange" : "green";
+  const wasteColor  = efficiency_pct < 75 ? "red" : efficiency_pct < 85 ? "orange" : "green";
 
   return (
     <Card
@@ -48,16 +55,16 @@ export default function EfficiencyCard({ result }: Props) {
             <Col span={8}>
               <Statistic
                 title={t("report.netLength")}
-                value={(total_length_cm / 100).toFixed(2)}
-                suffix="m"
+                value={netDisplay.toFixed(2)}
+                suffix={lLabel}
                 valueStyle={{ fontSize: 18 }}
               />
             </Col>
             <Col span={8}>
               <Statistic
                 title={t("report.totalPurchase")}
-                value={total_material_m.toFixed(3)}
-                suffix="m"
+                value={totalDisplay.toFixed(3)}
+                suffix={lLabel}
                 valueStyle={{ fontSize: 18, color: "#1677ff" }}
               />
             </Col>

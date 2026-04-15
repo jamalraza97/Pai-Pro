@@ -4,6 +4,8 @@ import {
 } from "antd";
 import { useTranslation } from "react-i18next";
 import type { Fabric } from "../../types";
+import { useStore } from "../../store";
+import { cmToDisplay, displayToCm, widthLabel } from "../../utils/units";
 
 interface FabricFormProps {
   open: boolean;
@@ -18,15 +20,27 @@ const FABRIC_TYPES = ["one_way", "two_way", "mirrored"] as const;
 export default function FabricForm({ open, projectId, initial, onSave, onCancel }: FabricFormProps) {
   const { t } = useTranslation();
   const [form] = Form.useForm();
+  const { unitSystem } = useStore();
+  const wLabel = widthLabel(unitSystem);
+
+  // Convert a cm value to the display unit for the form
+  const toForm = (cm: number) => parseFloat(cmToDisplay(cm, unitSystem).toFixed(4));
 
   useEffect(() => {
     if (open) {
       if (initial) {
-        form.setFieldsValue(initial);
+        form.setFieldsValue({
+          ...initial,
+          total_width_cm:  toForm(initial.total_width_cm),
+          usable_width_cm: toForm(initial.usable_width_cm),
+          repeat_h_cm:     toForm(initial.repeat_h_cm),
+          repeat_v_cm:     toForm(initial.repeat_v_cm),
+          // gap_mm stays in mm regardless of unit system
+        });
       } else {
         form.resetFields();
         form.setFieldsValue({
-          project_id: projectId,
+          project_id:  projectId,
           fabric_type: "two_way",
           repeat_h_cm: 0,
           repeat_v_cm: 0,
@@ -35,16 +49,32 @@ export default function FabricForm({ open, projectId, initial, onSave, onCancel 
         });
       }
     }
-  }, [open, initial, projectId, form]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, initial, projectId, unitSystem]);
 
-  const handleFinish = async (values: Partial<Fabric>) => {
-    await onSave({ ...values, project_id: projectId });
+  const handleFinish = async (values: Record<string, unknown>) => {
+    // Convert display-unit values back to cm before saving
+    const payload: Partial<Fabric> = {
+      ...(values as Partial<Fabric>),
+      project_id:      projectId,
+      total_width_cm:  displayToCm(Number(values.total_width_cm),  unitSystem),
+      usable_width_cm: displayToCm(Number(values.usable_width_cm), unitSystem),
+      repeat_h_cm:     displayToCm(Number(values.repeat_h_cm),     unitSystem),
+      repeat_v_cm:     displayToCm(Number(values.repeat_v_cm),     unitSystem),
+      // gap_mm and shrinkage_pct are unit-independent
+    };
+    await onSave(payload);
     form.resetFields();
   };
 
-  const totalWidth = Form.useWatch("total_width_cm", form);
-  const usableWidth = Form.useWatch("usable_width_cm", form);
-  const selvedge = totalWidth && usableWidth ? ((totalWidth - usableWidth) / 2).toFixed(1) : "-";
+  const totalWidthDisplay = Form.useWatch("total_width_cm", form);
+  const usableWidthDisplay = Form.useWatch("usable_width_cm", form);
+  const selvedgeCm =
+    totalWidthDisplay && usableWidthDisplay
+      ? displayToCm(totalWidthDisplay - usableWidthDisplay, unitSystem) / 2
+      : null;
+  const selvedgeDisplay =
+    selvedgeCm !== null ? cmToDisplay(selvedgeCm, unitSystem).toFixed(2) : "-";
 
   return (
     <Modal
@@ -52,7 +82,7 @@ export default function FabricForm({ open, projectId, initial, onSave, onCancel 
       title={initial ? t("fabric.edit") : t("fabric.add")}
       onCancel={onCancel}
       footer={null}
-      width={600}
+      width={620}
     >
       <Form form={form} layout="vertical" onFinish={handleFinish}>
         <Form.Item name="project_id" hidden>
@@ -65,20 +95,28 @@ export default function FabricForm({ open, projectId, initial, onSave, onCancel 
 
         <Row gutter={16}>
           <Col span={12}>
-            <Form.Item name="total_width_cm" label={t("fabric.totalWidth")} rules={[{ required: true }]}>
-              <InputNumber min={1} max={500} style={{ width: "100%" }} addonAfter="cm" />
+            <Form.Item
+              name="total_width_cm"
+              label={`${t("fabric.totalWidth").replace(/\(cm\)|（厘米）/g, "")} (${wLabel})`}
+              rules={[{ required: true }]}
+            >
+              <InputNumber min={0.1} max={unitSystem === "imperial" ? 200 : 500} step={0.1} style={{ width: "100%" }} addonAfter={wLabel} />
             </Form.Item>
           </Col>
           <Col span={12}>
-            <Form.Item name="usable_width_cm" label={t("fabric.usableWidth")} rules={[{ required: true }]}>
-              <InputNumber min={1} max={500} style={{ width: "100%" }} addonAfter="cm" />
+            <Form.Item
+              name="usable_width_cm"
+              label={`${t("fabric.usableWidth").replace(/\(cm\)|（厘米）/g, "")} (${wLabel})`}
+              rules={[{ required: true }]}
+            >
+              <InputNumber min={0.1} max={unitSystem === "imperial" ? 200 : 500} step={0.1} style={{ width: "100%" }} addonAfter={wLabel} />
             </Form.Item>
           </Col>
         </Row>
 
         <Form.Item label={t("fabric.selvedge")}>
-          <Tag color="blue">{selvedge} cm</Tag>
-          <span style={{ color: "#888", fontSize: 12 }}> (auto-calculated)</span>
+          <Tag color="blue">{selvedgeDisplay} {wLabel}</Tag>
+          <span style={{ color: "#888", fontSize: 12 }}> (auto-calculated per side)</span>
         </Form.Item>
 
         <Form.Item name="fabric_type" label={t("fabric.type")} rules={[{ required: true }]}>
@@ -95,13 +133,19 @@ export default function FabricForm({ open, projectId, initial, onSave, onCancel 
 
         <Row gutter={16}>
           <Col span={12}>
-            <Form.Item name="repeat_h_cm" label={t("fabric.repeatH")}>
-              <InputNumber min={0} style={{ width: "100%" }} addonAfter="cm" />
+            <Form.Item
+              name="repeat_h_cm"
+              label={`${t("fabric.repeatH").replace(/\(cm\)|（厘米）/g, "")} (${wLabel})`}
+            >
+              <InputNumber min={0} step={0.1} style={{ width: "100%" }} addonAfter={wLabel} />
             </Form.Item>
           </Col>
           <Col span={12}>
-            <Form.Item name="repeat_v_cm" label={t("fabric.repeatV")}>
-              <InputNumber min={0} style={{ width: "100%" }} addonAfter="cm" />
+            <Form.Item
+              name="repeat_v_cm"
+              label={`${t("fabric.repeatV").replace(/\(cm\)|（厘米）/g, "")} (${wLabel})`}
+            >
+              <InputNumber min={0} step={0.1} style={{ width: "100%" }} addonAfter={wLabel} />
             </Form.Item>
           </Col>
         </Row>

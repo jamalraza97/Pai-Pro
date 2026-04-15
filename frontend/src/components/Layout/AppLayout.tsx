@@ -1,14 +1,16 @@
 import { useState } from "react";
-import { Layout, Menu, Button, Typography, Space, Tooltip } from "antd";
+import { Layout, Menu, Button, Typography, Space, Tooltip, Select } from "antd";
 import {
   ProjectOutlined,
-  PlusOutlined,
   GlobalOutlined,
   ScissorOutlined,
+  ColumnWidthOutlined,
 } from "@ant-design/icons";
 import { useNavigate, useLocation } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import i18n from "../../i18n";
+import { useStore } from "../../store";
+import type { UnitSystem } from "../../utils/units";
 
 const { Header, Sider, Content } = Layout;
 const { Title, Text } = Typography;
@@ -22,6 +24,7 @@ export default function AppLayout({ children }: AppLayoutProps) {
   const navigate = useNavigate();
   const location = useLocation();
   const [collapsed, setCollapsed] = useState(false);
+  const { unitSystem, setUnitSystem } = useStore();
 
   const toggleLang = () => {
     const next = i18n.language === "en" ? "zh" : "en";
@@ -83,7 +86,24 @@ export default function AppLayout({ children }: AppLayoutProps) {
           }}
         >
           <div />
-          <Space>
+          <Space size={12}>
+            {/* Unit system selector */}
+            <Space size={6}>
+              <ColumnWidthOutlined style={{ color: "#888" }} />
+              <Select
+                value={unitSystem}
+                onChange={(v: UnitSystem) => setUnitSystem(v)}
+                size="small"
+                style={{ width: 160 }}
+                options={[
+                  { value: "metric",   label: t("units.metric") },
+                  { value: "imperial", label: t("units.imperial") },
+                ]}
+                popupMatchSelectWidth={false}
+              />
+            </Space>
+
+            {/* Language toggle */}
             <Tooltip title={i18n.language === "en" ? "切换中文" : "Switch to English"}>
               <Button
                 icon={<GlobalOutlined />}

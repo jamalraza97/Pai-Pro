@@ -108,6 +108,17 @@
     "totalPurchase": "采购总量",
     "patternBreakdown": "纸样明细"
   },
+  "units": {
+    "label": "单位",
+    "metric": "公制（厘米 / 米）",
+    "imperial": "英制（英寸 / 码）",
+    "widthHint": "宽度单位：",
+    "lengthHint": "长度单位：",
+    "downloadPng": "下载 PNG",
+    "legend": "纸样图例",
+    "selvedge": "布边（不可用区域）",
+    "markerStats": "排料统计"
+  },
   "common": {
     "save": "保存",
     "cancel": "取消",
@@ -123,6 +134,8 @@
     "cm": "厘米",
     "mm": "毫米",
     "m": "米",
+    "in": "英寸",
+    "yd": "码",
     "pct": "%",
     "pcs": "片"
   }
